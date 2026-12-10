@@ -84,3 +84,46 @@ def test_cli_pipeline_fill_holes(tmp_path):
     on = PlatePipeline(PlateConfig(size_mm=100, raster_px=400, fill_holes=True)).run(
         str(p), str(tmp_path / "on"))
     assert len(on.files) > len(off.files)  # the white interior becomes its own color
+
+
+STAMP_SVG = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+  <path fill="#0000f2" fill-rule="evenodd"
+        d="M100 5a95 95 0 1 0 0.01 0zM100 25a75 75 0 1 0 0.01 0z"/>
+  <rect x="80" y="80" width="40" height="40" fill="#0000f2"/>
+</svg>"""
+
+
+def test_transparent_holes_fill_as_white(tmp_path):
+    """A single-color design on a transparent background (e.g. a blue stamp
+    ring): filled holes must become a white region, not black."""
+    from colorplate.raster import RasterLoader
+
+    p = tmp_path / "stamp.svg"
+    p.write_text(STAMP_SVG)
+    raw = RasterLoader(200).load(str(p))
+    filled = RasterLoader(200).load(str(p), fill_holes=True)
+    holes = filled.silhouette & ~raw.silhouette
+    assert holes.sum() > 1000
+    px = filled.rgb[holes]
+    assert (px.min(axis=1) > 100).all()          # nothing dark: not cairo's (0,0,0)
+    assert (px.min(axis=1) >= 250).mean() > 0.9  # interior is white (edges antialias)
+
+    session, payload = service.load_session(
+        "stamp", "stamp.svg", str(p), str(tmp_path), max_colors=4, fill_holes=True)
+    detected = {r["detected"] for r in payload["regions"]}
+    assert "#000000" not in detected
+    assert _has_near_white(payload)
+
+
+def test_fill_bridges_small_gaps_in_outline():
+    """A ring with a hairline break (distressed stamp edge) still encloses its
+    inside; a wide opening (a real 'C' shape) does not."""
+    yy, xx = np.mgrid[:400, :400]
+    d = np.hypot(yy - 200, xx - 200)
+    ring = (d > 150) & (d < 170)
+    hair = ring.copy()
+    hair[190:192, 340:] = False          # 2px break through the ring
+    assert fill_enclosed(hair)[200, 200]
+    wide = ring.copy()
+    wide[150:250, 300:] = False          # 100px opening: genuinely open
+    assert not fill_enclosed(wide)[200, 200]

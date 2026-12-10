@@ -12,17 +12,34 @@ from dataclasses import dataclass
 
 import numpy as np
 from PIL import Image
-from scipy.ndimage import binary_fill_holes
+from scipy.ndimage import binary_closing, binary_fill_holes
 
 from .config import Color
 
 
-def fill_enclosed(silhouette: np.ndarray) -> np.ndarray:
+# Outlines with small breaks (distressed stamp rings, hand-drawn borders) still
+# count as enclosing: gaps up to ~this fraction of the image's long edge are
+# bridged before filling. 0.3% ≈ 0.5mm on a 180mm plate.
+GAP_FRAC = 0.003
+
+
+def fill_enclosed(silhouette: np.ndarray, gap_frac: float = GAP_FRAC) -> np.ndarray:
     """Fill *enclosed* background ('holes') into the silhouette — e.g. the white
     interiors of letters that background detection excluded — so they become
     paintable regions. Background that touches the image border (the real
-    outside) is left out."""
-    return binary_fill_holes(silhouette)
+    outside) is left out.
+
+    Small breaks in an enclosing outline are bridged first (morphological
+    closing), so a textured ring with hairline gaps still encloses its inside.
+    """
+    r = int(np.ceil(gap_frac * max(silhouette.shape)))
+    if r < 1:
+        return binary_fill_holes(silhouette)
+    # pad so closing doesn't bridge the design to the image border
+    padded = np.pad(silhouette, r + 1)
+    disk = np.hypot(*np.mgrid[-r:r + 1, -r:r + 1]) <= r
+    closed = binary_closing(padded, structure=disk)[r + 1:-r - 1, r + 1:-r - 1]
+    return silhouette | binary_fill_holes(closed)
 
 
 @dataclass
@@ -96,6 +113,11 @@ class RasterLoader:
         alpha = rgba[:, :, 3]
         rgb = rgba[:, :, :3].astype(int)
         if alpha.min() < 250:
+            # Transparent pixels carry arbitrary RGB (cairo gives black), so
+            # enclosed areas later filled by ``fill_holes`` would become a black
+            # region. Treat transparency as paper-white instead. Design pixels
+            # keep their own color so edges don't turn into light-tint regions.
+            rgb[alpha <= 128] = 255
             silhouette = alpha > 128
         else:
             # opaque raster: treat the most common corner color as background
