@@ -1,0 +1,168 @@
+# Decisions
+
+Dated, evidenced decision log. One entry per decision that shaped this repo
+in a way future work, human or agent, needs to know before changing the same
+area. Not a changelog: routine implementation detail doesn't belong here.
+
+Each entry cites its evidence so a later reader can verify it still holds.
+Promotion bar: an explicit rationale in the source, or at least two
+independent corroborating signals.
+
+Keep entries short and greppable. Future work searches this file by keyword
+and path, and cites only the matched entries.
+
+## Entry format
+
+```
+## YYYY-MM-DD — <short decision title>
+
+- **Decision:** <what was decided, one or two sentences>
+- **Why:** <the rationale: constraint, incident, tradeoff>
+- **Scope:** <files/paths/subsystems this applies to>
+- **Evidence:** <commit sha, PR #, or "2 independent signals: <a>, <b>">
+- **Status:** active | superseded by <link/date>
+```
+
+## 2026-06-01 — One web service, one instance
+
+- **Decision:** The GUI and API ship as one Docker web service on Render, meant
+  to stay at a single instance.
+- **Why:** One Python process serves both, so there is no static/host split and
+  no CORS. Session state lives in memory, so a second instance would not see
+  it.
+- **Scope:** `render.yaml`, `Dockerfile`, `SessionStore` in
+  `colorplate/web/service.py`
+- **Evidence:** commit 3f70bbf; README section "Deploy (Render)"
+- **Status:** active
+
+## 2026-06-01 — The web export is built from the detection label map
+
+- **Decision:** The live preview and the web export both read the same cached
+  label map (`Session.labels`, detected at `DETECT_PX`). Export does not
+  reload the source at a higher resolution. The 3D preview joined the same path
+  in v0.2.0.
+- **Why:** Export uses the exact masks the preview is painted from, so the two
+  agree. The source also argues that detection resolution is finer than any
+  nozzle line. Meshing can still simplify outlines and drop islands smaller than
+  `min_area_mm2`.
+- **Scope:** `generate`, `build_mesh3d`, `_stack_slabs`, `render_preview` in
+  `colorplate/web/service.py`
+- **Evidence:** commit 3f70bbf (docstring of `generate`); PR #4. The module
+  docstring at the top of `service.py` still describes the older reload
+  approach and is wrong on this point.
+- **Status:** active
+
+## 2026-06-02 — Analytics never store artwork, filenames or raw IPs
+
+- **Decision:** Usage analytics are an append-only SQLite log holding event
+  types, small numeric metadata and a salted one-way hash of the client IP.
+  Writes are best effort and never raise into a request.
+- **Why:** The goal is only to know whether the app is used and how much, in a
+  privacy-conscious way, without analytics being able to break a request.
+- **Scope:** `colorplate/web/analytics.py`, every `analytics.record` call in
+  `colorplate/web/server.py`
+- **Evidence:** commit bf58ee6; module docstring; the hashing guarantee is
+  tested in `tests/test_analytics.py` (PR #5)
+- **Status:** active
+
+## 2026-06-02 — The stats token is set in the Render dashboard
+
+- **Decision:** `COLORPLATE_STATS_TOKEN` is `sync: false` in `render.yaml`
+  instead of generated.
+- **Why:** The value can be URL-safe, stays out of git and is not regenerated
+  on a Blueprint sync.
+- **Scope:** `render.yaml`, `stats_view` in `colorplate/web/server.py`
+- **Evidence:** commit 6d17424
+- **Status:** active
+
+## 2026-06-05 — Releases are tag-driven
+
+- **Decision:** Pushing a `v*` tag starts the release: a GitHub Release, a GHCR
+  image, and a PyPI upload when the `PUBLISH_TO_PYPI` repository variable is
+  `true`. The build job fails if the tag and `project.version` differ. PyPI uses
+  Trusted Publishing.
+- **Why:** The version check is meant to stop a mismatched release, and Trusted
+  Publishing means no API tokens are stored. Known gap: the GHCR job does not
+  depend on the build job, so a mismatched tag can still publish an image.
+- **Scope:** `.github/workflows/release.yml`, `RELEASING.md`, `pyproject.toml`
+- **Evidence:** PR #2 (commit 7ce23ea); `RELEASING.md`
+- **Status:** active
+
+## 2026-06-05 — Single-extruder mode stacks colors by height
+
+- **Decision:** Without an MMU or toolchanger, colors become a terraced relief:
+  a full base plate, then one step higher per color, with a filament change
+  (`M600`) between bands. Heights snap to whole layers.
+- **Why:** A single nozzle can only print one filament per layer, and a swap can
+  only happen on a layer boundary.
+- **Scope:** `colorplate/stack.py`, `run_stack` in `colorplate/pipeline.py`,
+  `_stack_slabs` and `generate_stack` in `colorplate/web/service.py`
+- **Evidence:** PR #7 (commit b406041); `colorplate/stack.py` docstrings
+- **Status:** active
+
+## 2026-06-05 — Printability warns and never blocks
+
+- **Decision:** Features thinner than the nozzle are reported per color with a
+  suggested size. Generate and export stay enabled, and geometry is not
+  modified.
+- **Why:** Stated as a deliberate product rule ("Warn, don't block"); no further
+  reason is recorded.
+- **Scope:** `colorplate/printability.py`, `/api/printability`, CLI warnings
+- **Evidence:** PR #12 (commit 0f3fbda); `colorplate/printability.py` docstring;
+  CHANGELOG 0.4.0
+- **Status:** active
+
+## 2026-06-09 — Snap to a filament preset only on a close match
+
+- **Decision:** A detected color becomes a preset only within
+  `PRESET_SNAP_DIST` (50, redmean distance). Otherwise it stays as a "Custom"
+  filament with its exact value.
+- **Why:** The presets have no green, blue or purple, so tinted colors were
+  collapsing onto a wrong near-black or near-white preset. True near-whites and
+  near-blacks sit around 20 to 40; cream `#F7E4C9` is about 69.
+- **Scope:** `default_filament` in `colorplate/web/service.py`
+- **Evidence:** PR #17 (commit 489ed6e); comment above `PRESET_SNAP_DIST`
+- **Status:** active
+
+## 2026-06-09 — The web export's main download is a painted 3MF
+
+- **Decision:** The web export adds one `.3mf` holding every part as a component
+  of a single object, with the filament palette embedded and `paint_color` on the
+  triangles of every filament except the first, which is the object's default.
+  The STLs are still included: one per color for multi-material, one terraced STL
+  for single-extruder.
+- **Why:** Slicers re-center each STL on its own bounding box, which scatters the
+  parts. Orca ignored the per-part filament assignment when slicing but honors
+  per-triangle paint.
+- **Scope:** `_write_3mf`, `_paint_color_code` in `colorplate/web/service.py`.
+  The CLI does not write a `.3mf`.
+- **Evidence:** PR #17 (commit 489ed6e). The paint codes were checked against
+  real Orca slices, per the PR.
+- **Status:** active
+
+## 2026-06-09 — The web backing plate overlaps the colors
+
+- **Decision:** In the web app's multi-material export and 3D preview, the
+  backing tucks up into the color shells (`overlap`, at most 0.6 mm) instead of touching them on a shared
+  plane.
+- **Why:** With a coincident plane, Orca collapsed a small color region into the
+  backing and sliced it as 0 mm.
+- **Scope:** `generate` and `build_mesh3d` in `colorplate/web/service.py`. The
+  CLI path (`PlatePipeline.run` in `colorplate/pipeline.py`) was not changed and
+  still places the backing exactly at `front_mm`.
+- **Evidence:** PR #17 (commit 489ed6e); comment above `overlap` in `generate`
+- **Status:** active
+
+## 2026-12-09 — Filled areas are white, and small outline gaps are bridged
+
+- **Decision:** In artwork with transparency, pixels with alpha of 128 or less
+  become white. With "Fill enclosed areas" on, small breaks in an outline are
+  bridged before filling, using a closing radius of 0.3% of the long edge
+  (`GAP_FRAC`), rounded up.
+- **Why:** Cairo gives transparent pixels black RGB, so filled holes became a
+  black region. A distressed ring with 2 to 3 px breaks was left unfilled.
+  Accepted tradeoff: parts closer than about 0.5 mm on a 180 mm plate can now
+  enclose a small area that gets filled.
+- **Scope:** `fill_enclosed` and `_to_raster` in `colorplate/raster.py`
+- **Evidence:** PR #19 (commit c9dd4a1); `tests/test_fill_holes.py`
+- **Status:** active
