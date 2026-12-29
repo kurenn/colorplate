@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import zipfile
 
 import pytest
@@ -184,6 +185,52 @@ def test_generate_stack_export(sample_session):
         members = zf.namelist()
     assert any(m.endswith("_stack.stl") for m in members)
     assert any(m.endswith("_swaps.txt") for m in members)
+
+
+def _read_bundle(session, res, name):
+    with zipfile.ZipFile(os.path.join(session.out_dir, res["model3mf"])) as zf:
+        return zf.read(name).decode()
+
+
+@pytest.mark.parametrize("layer", [0.08, 0.2, 0.28])
+def test_stack_bundle_swaps_at_the_first_layer_of_each_color(sample_session, layer):
+    """Slicers name a layer by its top, so the change belongs to the layer that
+    ends one layer above the band boundary, not to the one that ends on it."""
+    session, payload = sample_session
+    assignments, order = _assignments_and_order(payload)
+    res = service.generate_stack(session, assignments, order,
+                                 size_mm=120, base_mm=0.8, step_mm=0.6, layer_mm=layer)
+    xml = _read_bundle(session, res, "Metadata/custom_gcode_per_layer.xml")
+    base, step = service._snap(0.8, layer), service._snap(0.6, layer)
+    assert [float(z) for z in re.findall(r'top_z="([^"]+)"', xml)] == pytest.approx(
+        [base + b * step + layer for b in range(len(order) - 1)])
+
+
+def test_stack_bundle_assigns_filaments_without_paint(sample_session):
+    """Orca spreads painted faces into the layers below, which puts two filaments
+    on one layer. Multi-material bundles keep the paint."""
+    session, payload = sample_session
+    assignments, order = _assignments_and_order(payload)
+    res = service.generate_stack(session, assignments, order,
+                                 size_mm=120, base_mm=0.8, step_mm=0.6, layer_mm=0.2)
+    assert "paint_color" not in _read_bundle(session, res, "3D/3dmodel.model")
+    parts = _read_bundle(session, res, "Metadata/model_settings.config").split("<part ")[1:]
+    assert [re.search(r'key="extruder" value="(\d+)"', p)[1] for p in parts] == ["1", "2", "3", "4"]
+
+    res = service.generate(session, assignments, size_mm=120, front_mm=1.0, back_mm=2.0,
+                           backing_hex="#FFFFFF")
+    assert "paint_color" in _read_bundle(session, res, "3D/3dmodel.model")
+
+
+def test_stack_slabs_stay_out_of_the_layer_below(sample_session):
+    """Slicers cut each layer at its middle, so a slab must reach down less than
+    half a layer (0.04 mm at 0.08 mm layers)."""
+    session, payload = sample_session
+    assignments, order = _assignments_and_order(payload)
+    slabs, _ = service._stack_slabs(session, [a["hex"] for a in assignments], order, 120, 0.8, 0.56)
+    for b, slab in enumerate(slabs[1:]):
+        boundary = 0.8 + b * 0.56
+        assert boundary - 0.04 < slab["mesh"].bounds[0][2] < boundary
 
 
 # ---------------------------------------------------------------------------
