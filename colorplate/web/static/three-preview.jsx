@@ -103,9 +103,11 @@ const ThreePreview = (function () {
       scene.add(pivot);
       const model = new THREE.Group();
       pivot.add(model);
-      // MMU: flip so the colored show-face (z=0) faces the viewer.
-      // Stack: don't flip — the colored face is the TOP (z=max).
-      model.rotation.x = mode === "stack" ? 0 : Math.PI;
+      // MMU: turn about Y so the colored show-face (z=0) faces the viewer; the
+      // geometry is mirrored in X, so this reads upright and the right way round.
+      // Stack: don't turn — the colored face is the TOP (z=max).
+      model.rotation.x = 0;
+      model.rotation.y = mode === "stack" ? 0 : Math.PI;
 
       const hemi = new THREE.HemisphereLight(0xffffff, 0x444450, 1.1);
       const key = new THREE.DirectionalLight(0xffffff, 2.6); key.position.set(0.6, 1.0, 1.2);
@@ -254,7 +256,8 @@ const ThreePreview = (function () {
       const s = ctx.current;
       if (!s) return;
       s.mode = mode;
-      s.model.rotation.x = mode === "stack" ? 0 : Math.PI;
+      s.model.rotation.x = 0;
+      s.model.rotation.y = mode === "stack" ? 0 : Math.PI;
       s.defRX = mode === "stack" ? -0.95 : DEF_RX;
       s.rotX = s.defRX; s.rotY = DEF_RY; s.velY = 0;
       s.interacted = REDUCED_MOTION;

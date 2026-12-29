@@ -2,7 +2,8 @@
 
 Responsibility: convert a boolean pixel mask into a watertight extruded mesh,
 correctly handling interior holes (e.g. the hollow centers of eyes), at a given
-thickness and Z offset, scaled from source pixels to millimeters.
+thickness and Z offset, scaled from source pixels to millimeters. Face-down
+plates also ask for X to be mirrored, so the art reads normally once turned over.
 """
 from __future__ import annotations
 
@@ -14,15 +15,18 @@ from shapely.ops import unary_union
 
 
 class MeshBuilder:
-    def __init__(self, scale: float, simplify_px: float = 1.0, min_area_mm2: float = 0.3):
+    def __init__(self, scale: float, simplify_px: float = 1.0, min_area_mm2: float = 0.3,
+                 *, mirror_x: bool = False):
         self._scale = scale            # mm per source pixel
+        self._mirror_x = mirror_x      # for plates whose show face is z=0
         self._simplify = simplify_px
         self._min_area = min_area_mm2
         self._img_h: int | None = None
+        self._img_w: int | None = None
 
     def build(self, mask: np.ndarray, thickness: float, z_offset: float = 0.0):
         """Return a trimesh for the mask, or None if it has no printable area."""
-        self._img_h = mask.shape[0]
+        self._img_h, self._img_w = mask.shape[:2]
         polys = self._mask_to_polygons(mask)
         if not polys:
             return None
@@ -74,6 +78,8 @@ class MeshBuilder:
 
     def _contour_xy(self, contour) -> list[tuple[float, float]]:
         pts = cv2.approxPolyDP(contour, self._simplify, True).reshape(-1, 2)
-        s, h = self._scale, self._img_h
-        # flip Y so the mesh is right-way-up relative to the image
-        return [(float(x) * s, float(h - y) * s) for x, y in pts]
+        s, h, w = self._scale, self._img_h, self._img_w
+        # flip Y so the mesh is right-way-up relative to the image; mirror X here
+        # (not by scaling the finished mesh, which would invert the winding)
+        return [(float(w - x if self._mirror_x else x) * s, float(h - y) * s)
+                for x, y in pts]
