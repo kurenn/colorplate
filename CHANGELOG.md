@@ -7,27 +7,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-28
+
+### Changed
+- **`manifold3d` is now a required dependency** and the minimum `trimesh` version
+  is 4.4.2; `pip` installs both. `manifold3d` 4.0.0 has no ready-made package for
+  Alpine, Linux with glibc older than 2.27 or 32-bit Windows. There `pip` has to
+  compile it, which can fail.
+- **CLI backing plates now overlap the colors** like the web export, without
+  adding height. Load the backing before the colors: when it comes last,
+  OrcaSlicer gives it the overlap and the colors print thinner (0.6 mm instead of
+  1 mm with the default settings and 0.2 mm layers).
+
 ### Fixed
-- CLI backing plates now overlap the colors like the web export without adding
-  height.
-- Web uploads over 20 MB now return a size error.
-- `colorplate.__version__` now reports the installed package version.
-- GHCR publishing now waits for the version check and build.
-- Single-extruder STL exports now join the stacked steps instead of leaving them
-  as overlapping shells: `manifold3d` is now a dependency. If the union fails,
-  the STL still contains overlapping shells. The minimum `trimesh` version is
-  now 4.1.
 - **Face-down (multi-material) exports are no longer mirrored** on the finished
   face. The STLs, the `.3mf` and the CLI output are now mirrored for you, so if
   you were flipping your artwork or the model by hand, stop doing that.
   Single-extruder exports are unchanged.
+- Web uploads over 20 MB now return a size error.
+- `colorplate.__version__` now reports the installed package version.
+- GHCR publishing now waits for the version check and build.
+- Single-extruder STL exports now join the stacked steps instead of leaving them
+  as overlapping shells. If the union fails, the STL still contains overlapping
+  shells.
 - **SVG cutouts made with a mask** (Canva exports, for example) are respected. The
   mask's brightness was ignored, so the art imported as one solid rectangle. A
   file whose nested masks would need too much memory is rejected with an error.
 - **Fill enclosed areas on transparent artwork** now fills with white. Transparent
   pixels carried cairo's black RGB, so a one-color design on a transparent
   background (e.g. a stamp) filled its holes as a black region.
-- **Fill enclosed areas bridges hairline breaks** in outlines (up to ~0.3% of
+- **Fill enclosed areas bridges hairline breaks** in outlines (up to ~0.6% of
   the image size), so textured/distressed rings still enclose their inside —
   previously the whole lettering band of a stamp was left unfilled.
 
@@ -166,7 +175,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Graphical README with brand assets (hero banner, logo, pipeline graphic,
   GUI screenshots) and an MIT license.
 
-[Unreleased]: https://github.com/kurenn/colorplate/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/kurenn/colorplate/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/kurenn/colorplate/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/kurenn/colorplate/compare/v0.5.1...v0.6.0
 [0.5.1]: https://github.com/kurenn/colorplate/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/kurenn/colorplate/compare/v0.4.0...v0.5.0

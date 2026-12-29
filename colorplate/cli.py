@@ -35,7 +35,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--front", type=float, default=1.0,
                    help="Front color-shell thickness in mm (default: 1.0)")
     p.add_argument("--back", type=float, default=2.0,
-                   help="Backing thickness in mm (default: 2.0)")
+                   help="Thickness added behind the front shell in mm (default: 2.0)")
     p.add_argument("--backing-color", default=None,
                    help="Color name for the single-color back. Omit for no backing.")
     p.add_argument("--palette", default=None,

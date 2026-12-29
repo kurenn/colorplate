@@ -216,7 +216,9 @@ Per run you get, in the output directory:
 - `*_manifest.json` — color → file → RGB map, for assigning toolheads
 
 All STLs share one origin, so in the slicer: load them together, **Assemble**
-into one object, assign each part a filament, and print **face-down**.
+into one object, assign each part a filament, and print **face-down**. Load the
+backing before the colors: when it comes last, OrcaSlicer gives it the overlap
+and the colors print thinner.
 
 ## 🛠️ How it works
 
