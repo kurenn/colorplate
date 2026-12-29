@@ -209,16 +209,13 @@ are held in memory on a single instance, so keep it to one instance (don't scale
 Per run you get, in the output directory:
 
 - `*_<color>.stl` — one watertight plate per color (front shell, z `0..front`)
-- `*_backing.stl` — single-color backing (z `front-overlap..front+back`; overlap
-  is the smallest of 0.6 mm, half the front and half the back, rounded to
-  0.001 mm)
+- `*_backing.stl` — single-color backing (z `front-0.02..front+back`; the 0.02 mm
+  overlap keeps it from sharing a plane with the colors)
 - `*_preview.png` — flat-color preview of the show face
 - `*_manifest.json` — color → file → RGB map, for assigning toolheads
 
 All STLs share one origin, so in the slicer: load them together, **Assemble**
-into one object, assign each part a filament, and print **face-down**. Load the
-backing before the colors: when it comes last, OrcaSlicer gives it the overlap
-and the colors print thinner.
+into one object, assign each part a filament, and print **face-down**.
 
 ## 🛠️ How it works
 

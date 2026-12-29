@@ -152,7 +152,8 @@ and path, and cites only the matched entries.
   `build_mesh3d` in `colorplate/web/service.py`.
 - **Evidence:** PR #17 (489ed6e, web); `tests/test_pipeline.py` (CLI) and
   `tests/test_mesh3d.py` (web).
-- **Status:** active
+- **Status:** superseded by "2026-12-29 — The backing overlap stays thinner than a
+  print layer"
 
 ## 2026-12-09 — Filled areas are white, and small outline gaps are bridged
 
@@ -197,4 +198,21 @@ and path, and cites only the matched entries.
 - **Scope:** `colorplate/raster.py`, `colorplate/svg_masks.py`.
 - **Evidence:** `tests/test_svg_masks.py`; reproduced local-image access with resvg
   and CairoSVG mask behavior in the investigation for this fix.
+- **Status:** active
+
+## 2026-12-29 — The backing overlap stays thinner than a print layer
+
+- **Decision:** The backing overlaps the colors by 0.02 mm (less for plates under
+  0.04 mm), instead of up to 0.6 mm, in the web export, the 3D preview and the CLI.
+- **Why:** OrcaSlicer gives an overlap to the part listed last. The web `.3mf`
+  lists the backing last, so colors printed on 3 of 5 layers with a 1 mm front and
+  0.2 mm layers. Slicers cut each layer at its middle, so with a front of
+  whole layers 0.02 mm costs no color layer at 0.08 mm layers or thicker, while
+  0.05 mm costs one at 0.08 and 0.1 mm.
+  The bug behind the old overlap (a small color region sliced as 0 mm) could not
+  be reproduced, even with no overlap and a layer cut exactly on the shared plane.
+  Its original artwork was not available, so a small overlap stays as a precaution.
+- **Scope:** `MeshBuilder.build_backing` in `colorplate/mesh.py`
+- **Evidence:** OrcaSlicer 2.5.4 slices of web `.3mf` files and of separate STLs in
+  both load orders; `tests/test_pipeline.py`, `tests/test_mesh3d.py`
 - **Status:** active

@@ -58,7 +58,7 @@ def test_pipeline_svg_end_to_end(sample_svg_path, tmp_path, monkeypatch):
 
     # backing overlaps the front shell without increasing total height
     backing = trimesh.load(res.files["backing"])
-    assert backing.bounds[:, 2] == pytest.approx([0.5, 3.0], abs=1e-6)
+    assert backing.bounds[:, 2] == pytest.approx([0.98, 3.0], abs=1e-6)
     assert len(calls) == len(silhouettes) == 1
     assert calls[0][0] is silhouettes[0]
     assert calls[0][1:] == (1.0, 2.0)
@@ -85,17 +85,25 @@ def test_pipeline_front_shells_and_manifest(sample_svg_path, tmp_path):
 
 
 @pytest.mark.parametrize("front,back,expected", [
-    (1.0, 2.0, (0.5, 3.0)),
-    (0.4, 0.6, (0.2, 1.0)),
-    (0.2, 0.4, (0.1, 0.6)),
-    (2.0, 0.4, (1.8, 2.4)),
-    (2.0, 3.0, (1.4, 5.0)),
-    (0.4334, 1.0, (0.2164, 1.4334)),
+    (1.0, 2.0, (0.98, 3.0)),
+    (0.2, 0.4, (0.18, 0.6)),
+    (2.0, 3.0, (1.98, 5.0)),
+    (0.4334, 1.0, (0.4134, 1.4334)),
+    (0.03, 0.4, (0.015, 0.43)),
+    (2.0, 0.03, (1.985, 2.03)),
 ])
 def test_backing_overlap_bounds(front, back, expected):
     mask = np.ones((10, 10), dtype=bool)
     mesh = MeshBuilder(1.0).build_backing(mask, front, back)
     assert mesh.bounds[:, 2] == pytest.approx(expected, abs=1e-6)
+
+
+@pytest.mark.parametrize("front,layer", [(1.0, 0.2), (1.0, 0.1), (0.96, 0.12), (0.96, 0.08)])
+def test_backing_stays_out_of_the_color_layers(front, layer):
+    """Slicers cut each layer at its middle. The backing must start above the
+    middle of the last color layer, or it replaces that layer's colors."""
+    mesh = MeshBuilder(1.0).build_backing(np.ones((10, 10), dtype=bool), front, 2.0)
+    assert front - layer / 2 < mesh.bounds[0, 2] < front
 
 
 def test_pipeline_no_backing_when_unset(sample_svg_path, tmp_path):
