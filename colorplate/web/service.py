@@ -468,7 +468,7 @@ def _stack_slabs(session: Session, assignments: list[str], order: list[str],
 
     Band 0 is the full-silhouette base plate; band b is the union of every region
     that reaches at least that height, extruded through that swap's layers. Upper
-    slabs tuck slightly under the slab below (overlap) so the shared interface is
+    slabs tuck slightly into the slab below (overlap) so the shared interface is
     interior — no coincident faces. Returns ``(slabs, total_height)`` where each
     slab is ``{band, color, mesh}`` (mesh is a trimesh or None).
     """
@@ -482,7 +482,9 @@ def _stack_slabs(session: Session, assignments: list[str], order: list[str],
     region_band = [band_of.get((assignments[i] if i < len(assignments) else "").upper(), 0)
                    for i in range(len(session.detected))]
     nbands = len(order)
-    overlap = min(0.05, step_mm * 0.5)
+    # Less than half of the thinnest print layer (0.04 mm): slicers cut each layer
+    # at its middle, and a deeper slab puts its color on the layer below.
+    overlap = 0.01
 
     slabs = []
     for b in range(nbands):
@@ -588,7 +590,8 @@ def _write_3mf(path: str, parts: list[dict], *, model_name: str = "ColorPlate",
     ``{"top_z", "extruder", "color"}`` — a filament change at each height. When
     given we also write ``Metadata/custom_gcode_per_layer.xml`` with a
     ``tool_change`` per entry and ``mode=MultiAsSingle``, so a single-nozzle
-    printer pauses for the swap at each band boundary automatically.
+    printer pauses for the swap at each band boundary automatically. ``top_z`` is
+    the top of the first layer in the new color. These bundles are not painted.
     """
     import xml.sax.saxutils as su
 
@@ -627,8 +630,11 @@ def _write_3mf(path: str, parts: list[dict], *, model_name: str = "ColorPlate",
         # black until it was hand-painted). Codes match Bambu's facet encoding
         # exactly: fil2="4", fil3="8", then fil4+="0C","1C","2C",… (slot 1 is the
         # object's default extruder, left unpainted).
+        # Orca also spreads painted top and bottom faces through its shell
+        # layers, so a painted height band would color the band below it. With
+        # layer_changes the swap list covers for an ignored assignment instead.
         slot = slot_of[hexn]
-        pc = _paint_color_code(slot)
+        pc = "" if layer_changes else _paint_color_code(slot)
         pc = (' paint_color="%s"' % pc) if pc else ""
         tris = "".join('<triangle v1="%d" v2="%d" v3="%d"%s/>' % (f[0], f[1], f[2], pc)
                        for f in m.faces)
@@ -921,14 +927,16 @@ def generate_stack(session: Session, assignments: list[dict], order: list[str], 
         band["name"] = name_by_hex.get(band["hex"].upper(), band["hex"])
 
     # Assembled, pre-colored .3mf — same bundle as MMU, but the parts are the
-    # height bands (base -> top), each painted with its filament. The
+    # height bands (base -> top), each assigned its filament. The
     # layer_changes list bakes a tool_change at every swap height and runs the
     # model as MultiAsSingle, so a single-nozzle printer pauses for the filament
     # swap automatically — no manual M600 bookkeeping. (Merged STL + schedule
     # are kept too for the manual workflow.)
     slot_of = {h.upper(): i + 1 for i, h in enumerate(order)}
+    # Slicers name a layer by its top, and a band's first layer ends one layer
+    # above the boundary. Naming the boundary itself swaps one layer too early.
     layer_changes = [
-        {"top_z": b["z0"], "extruder": slot_of[b["hex"].upper()], "color": b["hex"]}
+        {"top_z": round(b["layer"] * layer_mm, 4), "extruder": slot_of[b["hex"].upper()], "color": b["hex"]}
         for b in bands if b["action"] != "start"
     ]
     bundle_name = None
