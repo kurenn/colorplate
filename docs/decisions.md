@@ -227,7 +227,9 @@ and path, and cites only the matched entries.
   layers, so a color showed up in the step below it: two filaments on one layer,
   and up to 6 changes instead of 2. If Orca ignores the part assignments, the
   change list gives the right colors by itself. Multi-material keeps the paint
-  because it has no such list.
+  because it has no such list. Orca names a layer by its top, so a change listed
+  at the boundary came one layer early. It cuts layers at their middle, so the
+  overlap must stay under half of the thinnest layer the app accepts (0.04 mm).
 - **Scope:** `_stack_slabs`, `_write_3mf`, `generate_stack` in
   `colorplate/web/service.py`
 - **Evidence:** OrcaSlicer 2.5.4 slices at 0.04 to 0.3 mm layers, with the part

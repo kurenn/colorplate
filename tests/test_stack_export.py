@@ -228,8 +228,8 @@ def test_stack_bundle_assigns_filaments_without_paint(sample_session):
 
 
 def test_stack_slabs_stay_out_of_the_layer_below(sample_session):
-    """Slicers cut each layer at its middle, so a slab must reach down less than
-    half of the thinnest layer the app accepts (0.04 mm)."""
+    """Slicers cut each layer at its middle, so a slab must stay clear of the
+    middle of the thinnest layer the app accepts (0.02 mm down at 0.04 mm)."""
     session, payload = sample_session
     assignments, order = _assignments_and_order(payload)
     slabs, _ = service._stack_slabs(session, [a["hex"] for a in assignments], order, 120, 0.8, 0.6)
