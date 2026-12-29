@@ -235,3 +235,18 @@ and path, and cites only the matched entries.
 - **Evidence:** OrcaSlicer 2.5.4 slices at 0.04 to 0.3 mm layers, with the part
   assignments and with them removed; `tests/test_stack_export.py`
 - **Status:** active
+
+## 2026-12-29 — The usage page is public unless a token is set
+
+- **Decision:** `/stats` is written for visitors. `COLORPLATE_STATS_TOKEN` stays as
+  an option: with it the page is private and the app doesn't link to it. The page
+  shows days, not times, and reuses its numbers for an hour.
+- **Why:** The owner wants to share the hosted app's numbers. Removing the token
+  check would open the page of anyone who runs their own copy with a token. With
+  fresher numbers, reloading the page would show when a single visitor is active.
+  Each count also reads the whole log and holds up event recording.
+- **Scope:** `stats_view`, `_recent_stats` and `index` in
+  `colorplate/web/server.py`; `stats` in `colorplate/web/analytics.py`; the link in
+  `colorplate/web/static/app.jsx`
+- **Evidence:** `tests/test_stats_page.py`
+- **Status:** active

@@ -8,6 +8,7 @@ from __future__ import annotations
 import argparse
 import os
 import tempfile
+import threading
 import time
 import uuid
 import webbrowser
@@ -144,7 +145,11 @@ class StackGenerateReq(BaseModel):
 @app.get("/", response_class=HTMLResponse)
 def index() -> HTMLResponse:
     with open(os.path.join(STATIC_DIR, "index.html"), encoding="utf-8") as fh:
-        return HTMLResponse(fh.read())
+        page = fh.read()
+    if not os.environ.get("COLORPLATE_STATS_TOKEN"):
+        # app.jsx shows the usage link only when visitors can open the page.
+        page = page.replace("<html ", "<html data-public-stats ", 1)
+    return HTMLResponse(page)
 
 
 @app.post("/api/detect")
@@ -288,12 +293,33 @@ def api_zip(request: Request, upload_id: str, name: str):
 
 
 _STATS_COOKIE = "cp_stats"
+_STATS_MAX_AGE_S = 3600
+_stats_lock = threading.Lock()
+_stats_cache: tuple[float, dict] | None = None      # (monotonic time, stats)
+
+# What each recorded event means to a visitor, in the order they happen.
+_EVENT_LABELS = {
+    "detect": "Designs uploaded",
+    "redetect": "Colors detected again",
+    "generate": "Plates exported",
+    "download": "Files downloaded",
+}
+
+
+def _recent_stats() -> dict:
+    """Usage counts, at most an hour old. Fresher numbers would let anyone reload
+    the page to see when a single visitor is active. Counting also reads the whole
+    log and holds up event recording, so visits must not each trigger it."""
+    global _stats_cache
+    with _stats_lock:
+        if _stats_cache is None or time.monotonic() - _stats_cache[0] >= _STATS_MAX_AGE_S:
+            _stats_cache = (time.monotonic(), analytics.stats())
+        return _stats_cache[1]
 
 
 @app.get("/stats")
 def stats_view(request: Request, token: str = "", format: str = "html"):
-    """Usage dashboard. Protected by COLORPLATE_STATS_TOKEN when set (always in
-    production); open locally when no token is configured.
+    """Usage page. Public unless COLORPLATE_STATS_TOKEN is set.
 
     Pass ?token=<value> once and the response sets a cookie, so afterwards plain
     /stats works in that browser without the token in the URL."""
@@ -305,7 +331,7 @@ def stats_view(request: Request, token: str = "", format: str = "html"):
                 401, "Missing or invalid token. Visit /stats?token=<COLORPLATE_STATS_TOKEN> "
                      "once and this browser will be remembered.")
 
-    data = analytics.stats()
+    data = _recent_stats()
     resp = JSONResponse(data) if format == "json" else HTMLResponse(_stats_html(data))
 
     # Remember a freshly-supplied query token so the URL token isn't needed again.
@@ -328,20 +354,22 @@ def _stats_html(d: dict) -> str:
         for r in d["daily"]
     ) or "<tr><td colspan='3' style='color:#888'>No activity yet.</td></tr>"
     by_type = "".join(
-        f"<tr><td>{esc(k)}</td><td>{esc(v)}</td><td>{esc(d['last7_by_type'].get(k, 0))}</td></tr>"
-        for k, v in sorted(d["totals_by_type"].items())
-    ) or "<tr><td colspan='3' style='color:#888'>—</td></tr>"
+        f"<tr><td>{esc(label)}</td><td>{esc(d['totals_by_type'].get(k, 0))}</td>"
+        f"<td>{esc(d['last7_by_type'].get(k, 0))}</td></tr>"
+        for k, label in _EVENT_LABELS.items()
+    )
     cards = [
-        ("Total events", d["total_events"]),
-        ("Unique visitors", d["unique_visitors_total"]),
-        ("Visitors (7d)", d["unique_visitors_7d"]),
-        ("Generates", d["totals_by_type"].get("generate", 0)),
+        ("Designs uploaded", d["totals_by_type"].get("detect", 0)),
+        ("Plates exported", d["totals_by_type"].get("generate", 0)),
+        ("Visitors", d["unique_visitors_total"]),
+        ("Visitors, last 7 days", d["unique_visitors_7d"]),
     ]
+    since = f"Since {esc(d['first_event'])}. " if d["first_event"] else ""
     card_html = "".join(
         f"<div class=card><div class=n>{esc(v)}</div><div class=l>{esc(l)}</div></div>"
         for l, v in cards
     )
-    return f"""<!doctype html><html><head><meta charset=utf-8>
+    return f"""<!doctype html><html lang=en><head><meta charset=utf-8>
 <title>ColorPlate · usage</title><meta name=viewport content="width=device-width,initial-scale=1">
 <style>
  body{{font:14px/1.5 ui-sans-serif,system-ui,sans-serif;margin:0;background:#0c0c0e;color:#f3f3f4;padding:32px}}
@@ -349,20 +377,22 @@ def _stats_html(d: dict) -> str:
  .cards{{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin-bottom:28px}}
  .card{{background:#141417;border:1px solid #27272d;border-radius:10px;padding:16px}}
  .card .n{{font-size:28px;font-weight:700}} .card .l{{color:#9a9aa1;font-size:12px;margin-top:2px}}
- h2{{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:#6a6a73;margin:24px 0 8px}}
+ a{{color:#F9CF26}}
+ h2{{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:#9a9aa1;margin:24px 0 8px}}
  table{{width:100%;border-collapse:collapse;background:#141417;border:1px solid #27272d;border-radius:10px;overflow:hidden}}
  th,td{{text-align:left;padding:9px 12px;border-bottom:1px solid #1f1f24;font-variant-numeric:tabular-nums}}
  th{{color:#9a9aa1;font-weight:500;font-size:12px}} tr:last-child td{{border-bottom:0}}
- .foot{{color:#6a6a73;font-size:11px;margin-top:20px}}
+ .foot{{color:#9a9aa1;font-size:11px;margin-top:20px}}
 </style></head><body>
 <h1>ColorPlate · usage</h1>
-<p class=sub>first event {esc(d['first_event'] or '—')} · latest {esc(d['last_event'] or '—')} (UTC)</p>
+<p class=sub>{since}Updated about once an hour. <a href="/">Open ColorPlate</a></p>
 <div class=cards>{card_html}</div>
-<h2>By event type</h2>
-<table><tr><th>type</th><th>all time</th><th>last 7d</th></tr>{by_type}</table>
-<h2>Daily (last 14 days)</h2>
-<table><tr><th>day (UTC)</th><th>events</th><th>visitors</th></tr>{rows}</table>
-<p class=foot>Privacy: no artwork, filenames, or raw IPs are stored — visitors are counted via a salted one-way hash.</p>
+<h2>Activity</h2>
+<table><tr><th>Action</th><th>All time</th><th>Last 7 days</th></tr>{by_type}</table>
+<h2>Last 14 days</h2>
+<table><tr><th>Day (UTC)</th><th>Actions</th><th>Visitors</th></tr>{rows}</table>
+<p class=foot>These numbers never include artwork, filenames or IP addresses. Visitors are counted by a one-way
+hash of the IP address, so the count is approximate.</p>
 </body></html>"""
 
 
@@ -403,7 +433,6 @@ def main(argv: list[str] | None = None) -> int:
     url = f"http://{args.host}:{args.port}/"
     is_local = args.host in ("127.0.0.1", "localhost", "::1")
     if is_local and not args.no_browser and not args.reload:
-        import threading
         threading.Timer(0.8, lambda: webbrowser.open(url)).start()
 
     print(f"ColorPlate serving on {url}")

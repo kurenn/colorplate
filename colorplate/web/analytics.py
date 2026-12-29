@@ -107,8 +107,8 @@ def record(event_type: str, request=None, **meta) -> None:
 def stats() -> dict:
     """Aggregate counts for the /stats view."""
     today = _utcnow().date()
-    cutoff7 = (today - datetime.timedelta(days=7)).isoformat()
-    cutoff14 = (today - datetime.timedelta(days=14)).isoformat()
+    cutoff7 = (today - datetime.timedelta(days=6)).isoformat()      # 7 days with today
+    cutoff14 = (today - datetime.timedelta(days=13)).isoformat()
     with _LOCK:
         conn = _connect()
         try:
@@ -131,13 +131,14 @@ def stats() -> dict:
                     "WHERE day >= ? GROUP BY day ORDER BY day DESC", (cutoff14,)
                 ).fetchall()
             ]
-            first_ts, last_ts, total = c.execute(
-                "SELECT MIN(ts), MAX(ts), COUNT(*) FROM events"
+            # Days, not times: the page can be public.
+            first_day, last_day, total = c.execute(
+                "SELECT MIN(day), MAX(day), COUNT(*) FROM events"
             ).fetchone()
             return {
                 "total_events": total,
-                "first_event": first_ts,
-                "last_event": last_ts,
+                "first_event": first_day,
+                "last_event": last_day,
                 "unique_visitors_total": uniq_total,
                 "unique_visitors_7d": uniq_7,
                 "totals_by_type": totals,

@@ -380,6 +380,11 @@ function App() {
            target="_blank" rel="noopener noreferrer">
           <Icons.github size={17} />
         </a>
+        {"publicStats" in document.documentElement.dataset && (
+          <a className="icon-btn" title="Usage stats" href="/stats" target="_blank" rel="noopener noreferrer">
+            <Icons.chart size={17} />
+          </a>
+        )}
         <a className="icon-btn" title="Contact — k@altmail.kr" href="mailto:k@altmail.kr">
           <Icons.mail size={17} />
         </a>
