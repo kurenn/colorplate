@@ -80,12 +80,12 @@ and path, and cites only the matched entries.
 - **Decision:** Pushing a `v*` tag starts the release: a GitHub Release, a GHCR
   image, and a PyPI upload when the `PUBLISH_TO_PYPI` repository variable is
   `true`. The build job fails if the tag and `project.version` differ. PyPI uses
-  Trusted Publishing.
+  Trusted Publishing. GHCR, the GitHub Release and PyPI each run only after the
+  build job, which includes the tag check, succeeds.
 - **Why:** The version check is meant to stop a mismatched release, and Trusted
-  Publishing means no API tokens are stored. Known gap: the GHCR job does not
-  depend on the build job, so a mismatched tag can still publish an image.
+  Publishing means no API tokens are stored.
 - **Scope:** `.github/workflows/release.yml`, `RELEASING.md`, `pyproject.toml`
-- **Evidence:** PR #2 (commit 7ce23ea); `RELEASING.md`
+- **Evidence:** PR #2 (commit 7ce23ea); `RELEASING.md`; `jobs.docker.needs`
 - **Status:** active
 
 ## 2026-06-05 — Single-extruder mode stacks colors by height
@@ -140,17 +140,18 @@ and path, and cites only the matched entries.
   real Orca slices, per the PR.
 - **Status:** active
 
-## 2026-06-09 — The web backing plate overlaps the colors
+## 2026-06-09 — The backing plate overlaps the colors
 
 - **Decision:** In the web app's multi-material export and 3D preview, the
   backing tucks up into the color shells (`overlap`, at most 0.6 mm) instead of touching them on a shared
-  plane.
+  plane. The CLI export follows the same rule.
 - **Why:** With a coincident plane, Orca collapsed a small color region into the
   backing and sliced it as 0 mm.
-- **Scope:** `generate` and `build_mesh3d` in `colorplate/web/service.py`. The
-  CLI path (`PlatePipeline.run` in `colorplate/pipeline.py`) was not changed and
-  still places the backing exactly at `front_mm`.
-- **Evidence:** PR #17 (commit 489ed6e); comment above `overlap` in `generate`
+- **Scope:** `MeshBuilder.build_backing` in `colorplate/mesh.py`, called by
+  `PlatePipeline.run` in `colorplate/pipeline.py` and by `generate` and
+  `build_mesh3d` in `colorplate/web/service.py`.
+- **Evidence:** PR #17 (489ed6e, web); `tests/test_pipeline.py` (CLI) and
+  `tests/test_mesh3d.py` (web).
 - **Status:** active
 
 ## 2026-12-09 — Filled areas are white, and small outline gaps are bridged
