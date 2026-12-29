@@ -6,17 +6,20 @@ still owns mask rendering and URL fetching; this only converts its mask surface.
 from __future__ import annotations
 
 import math
+import threading
 
 import numpy as np
 
 
 _MAX_SIDE = 4096
+_MAX_KEPT_SIDE = 2048
+_MAX_KEPT_PIXELS = 64_000_000
+_render_budget = threading.local()
 
 
 class _MaskContext:
     def __init__(self, context):
         self._context = context
-        self._base_matrix = context.get_matrix()
 
     def __getattr__(self, name):
         return getattr(self._context, name)
@@ -24,17 +27,16 @@ class _MaskContext:
     def mask_surface(self, mask, x=0, y=0):
         import cairocffi as cairo
 
-        # CairoSVG's mask is an SVG vector surface. Its clip gives its bounds;
-        # replay it at the current output scale, not its viewBox resolution.
+        # CairoSVG's mask is a vector surface. Its recording extents retain
+        # fractional bounds, unlike Cairo's rounded clip extents.
+        # Replay at output scale, not the viewBox resolution.
         mask.flush()
-        mx0, my0, mx1, my1 = cairo.Context(mask).clip_extents()
+        if isinstance(mask, cairo.RecordingSurface) and mask.get_extents() is not None:
+            mx0, my0, mw, mh = mask.get_extents()
+            mx1, my1 = mx0 + mw, my0 + mh
+        else:
+            mx0, my0, mx1, my1 = cairo.Context(mask).clip_extents()
         matrix = self._context.get_matrix()
-        base = self._base_matrix
-        inverse = cairo.Matrix(base.xx, base.yx, base.xy, base.yy, base.x0, base.y0)
-        inverse.invert()
-        ox, oy = inverse.transform_point(*matrix.transform_point(0, 0))
-        ux, _ = inverse.transform_distance(matrix.xx, matrix.yx)
-        _, uy = inverse.transform_distance(matrix.xy, matrix.yy)
         sx = math.hypot(matrix.xx, matrix.yx)
         sy = math.hypot(matrix.xy, matrix.yy)
         cx0, cy0, cx1, cy1 = self._context.clip_extents()
@@ -59,9 +61,16 @@ class _MaskContext:
             sx = math.ceil(sx - 1e-9)
         if sy >= 1:
             sy = math.ceil(sy - 1e-9)
-        scale = min(1.0, _MAX_SIDE / (width * sx), _MAX_SIDE / (height * sy))
-        pixel_width = max(1, min(_MAX_SIDE, math.ceil(width * sx * scale)))
-        pixel_height = max(1, min(_MAX_SIDE, math.ceil(height * sy * scale)))
+        kept = not isinstance(self._context.get_group_target(), cairo.ImageSurface)
+        max_side = min(_MAX_SIDE, _MAX_KEPT_SIDE) if kept else _MAX_SIDE
+        scale = min(1.0, max_side / (width * sx), max_side / (height * sy))
+        pixel_width = max(1, min(max_side, math.ceil(width * sx * scale)))
+        pixel_height = max(1, min(max_side, math.ceil(height * sy * scale)))
+        if kept:
+            total = getattr(_render_budget, 'pixels', 0) + pixel_width * pixel_height
+            if total > _MAX_KEPT_PIXELS:
+                raise ValueError('SVG masks are too large to render')
+            _render_budget.pixels = total
         sx, sy = sx * scale, sy * scale
         image = cairo.ImageSurface(cairo.FORMAT_ARGB32, pixel_width, pixel_height)
         ctx = cairo.Context(image)
@@ -95,15 +104,10 @@ class _MaskContext:
         path = self._context.copy_path()
         self._context.save()
         try:
-            self._context.set_matrix(base)
             self._context.new_path()
-            self._context.rectangle(ox + ux * (x + mx0), oy + uy * (y + my0),
-                                    ux * (mx1 - mx0), uy * (my1 - my0))
+            self._context.rectangle(x + mx0, y + my0, mx1 - mx0, my1 - my0)
             self._context.clip()
-            # Cancel the distant origin before rasterizing the source and mask;
-            # pixman's fixed-point transforms otherwise lose visible precision.
-            self._context.translate(ox + ux * (x + x0), oy + uy * (y + y0))
-            self._context.scale(ux, uy)
+            self._context.translate(x + x0, y + y0)
             self._context.mask(pattern)
         finally:
             self._context.restore()
@@ -112,7 +116,8 @@ class _MaskContext:
 
 
 def install():
-    """Install once; tolerate CairoSVG versions without this internal hook."""
+    """Reset this thread's render budget and install the hook once if available."""
+    _render_budget.pixels = 0
     import cairosvg.surface
 
     surface_module = cairosvg.surface
@@ -128,10 +133,10 @@ def install():
         return
 
     class MaskRecordingSurface(svg_surface):
-        def __init__(self, tree, output, dpi, parent_surface=None, **kwargs):
+        def __init__(self, tree, output, dpi, parent_surface=None, *args, **kwargs):
             self._is_mask = parent_surface is not None and any(
                 tree is item for item in parent_surface.masks.values())
-            super().__init__(tree, output, dpi, parent_surface, **kwargs)
+            super().__init__(tree, output, dpi, parent_surface, *args, **kwargs)
 
         def _create_surface(self, width, height):
             if not self._is_mask:

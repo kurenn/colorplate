@@ -13,7 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   you were flipping your artwork or the model by hand, stop doing that.
   Single-extruder exports are unchanged.
 - **SVG cutouts made with a mask** (Canva exports, for example) are respected. The
-  mask's brightness was ignored, so the art imported as one solid rectangle.
+  mask's brightness was ignored, so the art imported as one solid rectangle. A
+  file whose nested masks would need too much memory is rejected with an error.
 - **Fill enclosed areas on transparent artwork** now fills with white. Transparent
   pixels carried cairo's black RGB, so a one-color design on a transparent
   background (e.g. a stamp) filled its holes as a black region.

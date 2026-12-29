@@ -102,6 +102,27 @@ def test_mask_on_rotated_group(tmp_path, resolution):
     assert not np.any(mask[outside])
 
 
+def test_fractional_rotated_mask_does_not_bleed(tmp_path):
+    import cairocffi as cairo
+
+    path = svg_file(tmp_path, '<defs><mask id="m" maskUnits="userSpaceOnUse" x="20.3" y="15.7" width="40.11" height="35.13"><rect width="100" height="100" fill="white"/></mask></defs><g transform="rotate(17 50 50)"><rect width="100" height="100" fill="red" mask="url(#m)"/></g>')
+    alpha = RasterLoader(1000)._render_svg(path)[:, :, 3]
+    ref = cairo.ImageSurface(cairo.FORMAT_ARGB32, 1000, 1000)
+    ctx = cairo.Context(ref)
+    ctx.scale(10, 10)
+    ctx.translate(50, 50)
+    ctx.rotate(np.pi * 17 / 180)
+    ctx.translate(-50, -50)
+    ctx.rectangle(20.3, 15.7, 40.11, 35.13)
+    ctx.set_source_rgba(1, 1, 1, 1)
+    ctx.fill()
+    ref.flush()
+    reference = np.ndarray((1000, 1000), dtype=np.uint32, buffer=ref.get_data(),
+                           strides=(ref.get_stride(), 4)) >> 24
+    assert np.all(alpha.astype(int) <= reference.astype(int) + 1)
+    assert alpha[400, 400] == 255
+
+
 @pytest.mark.parametrize('offset,visible', [((30, 40), True), ((200, 200), False)])
 def test_mask_surface_offset_and_empty_intersection(offset, visible):
     import cairocffi as cairo
@@ -163,6 +184,69 @@ def test_missing_hook_keeps_svg_loading(tmp_path, monkeypatch):
     monkeypatch.delattr(cairosvg.surface, 'paint_mask', raising=False)
     install()
     assert RasterLoader(100)._render_svg(path)[50, 50, 3] == 255
+
+
+def complex_mask_svg(container):
+    rects = '<rect width="4000" height="4000" fill="white" mask="url(#inner)"/>' * 30
+    inner = '<mask id="inner"><circle cx="2000" cy="2000" r="1500" fill="white"/></mask>'
+    if container == 'mask':
+        outer = f'<mask id="outer">{rects}</mask>'
+        content = '<rect width="4000" height="4000" fill="red" mask="url(#outer)"/>'
+    else:
+        outer = f'<pattern id="outer" patternUnits="userSpaceOnUse" width="4000" height="4000">{rects}</pattern>'
+        content = '<rect width="4000" height="4000" fill="url(#outer)"/>'
+    return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 4000 4000"><defs>{inner}{outer}</defs>{content}</svg>'
+
+
+@pytest.mark.parametrize('container', ['mask', 'pattern'])
+def test_retained_mask_budget_and_reset(tmp_path, monkeypatch, container):
+    import colorplate.svg_masks as masks
+    # Smaller limits exercise the same accumulation without the full-size rasters.
+    monkeypatch.setattr(masks, '_MAX_SIDE', 256)
+    monkeypatch.setattr(masks, '_MAX_KEPT_PIXELS', 150000, raising=False)
+    path = tmp_path / 'complex.svg'
+    path.write_text(complex_mask_svg(container))
+    with pytest.raises(ValueError, match='SVG masks are too large to render'):
+        RasterLoader(1000).load(str(path))
+    simple = svg_file(tmp_path, '<defs><mask id="inner"><circle cx="50" cy="50" r="30" fill="white"/></mask><mask id="outer"><rect width="100" height="100" fill="white" mask="url(#inner)"/></mask></defs><rect width="100" height="100" fill="red" mask="url(#outer)"/>')
+    assert RasterLoader(200).load(simple).silhouette[100, 100]
+
+
+def test_api_rejects_retained_mask_budget(tmp_path, monkeypatch):
+    import colorplate.svg_masks as masks
+    from fastapi.testclient import TestClient
+    from colorplate.web.server import app
+    monkeypatch.setattr(masks, '_MAX_SIDE', 256)
+    monkeypatch.setattr(masks, '_MAX_KEPT_PIXELS', 150000, raising=False)
+    response = TestClient(app).post('/api/detect', files={
+        'file': ('complex.svg', complex_mask_svg('mask').encode(), 'image/svg+xml')})
+    assert response.status_code == 422
+    assert 'SVG masks are too large to render' in response.json()['detail']
+
+
+def test_retained_budget_works_without_install_in_thread(monkeypatch):
+    import cairocffi as cairo
+    from concurrent.futures import ThreadPoolExecutor
+    import colorplate.svg_masks as masks
+
+    monkeypatch.setattr(masks, '_MAX_KEPT_PIXELS', 15)
+
+    def render_in_new_thread():
+        target = cairo.RecordingSurface(cairo.CONTENT_COLOR_ALPHA, (0, 0, 4, 4))
+        source = cairo.ImageSurface(cairo.FORMAT_ARGB32, 4, 4)
+        masks._MaskContext(cairo.Context(target)).mask_surface(source)
+
+    with ThreadPoolExecutor(max_workers=1) as executor:
+        with pytest.raises(ValueError, match='SVG masks are too large to render'):
+            executor.submit(render_in_new_thread).result()
+
+
+def test_svg2svg_after_install():
+    import cairosvg
+    from colorplate.svg_masks import install
+    install()
+    result = cairosvg.svg2svg(bytestring=b'<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10"/></svg>')
+    assert b'<svg' in result
 
 
 def test_install_is_idempotent():
