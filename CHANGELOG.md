@@ -7,7 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.2] - 2026-12-29
+
+### Changed
+- **The usage page (`/stats`) is ready for visitors.** It has plain labels, shows
+  days instead of exact times, and refreshes about once a minute. The app links to
+  it when no `COLORPLATE_STATS_TOKEN` is set, because then anyone can open it. Set
+  the token to keep the page private. In `/stats?format=json`, `first_event` and
+  `last_event` are now dates.
+
 ### Fixed
+- **"Last 7 days" and "last 14 days" on the usage page** counted one day too many.
 - **Single-extruder `.3mf` files change filament at the planned layers.**
   OrcaSlicer started a color one or more layers too early, inside the color below
   it, so one layer could need two filaments. This affected the web `.3mf` since
@@ -193,7 +203,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Graphical README with brand assets (hero banner, logo, pipeline graphic,
   GUI screenshots) and an MIT license.
 
-[Unreleased]: https://github.com/kurenn/colorplate/compare/v0.7.1...HEAD
+[Unreleased]: https://github.com/kurenn/colorplate/compare/v0.7.2...HEAD
+[0.7.2]: https://github.com/kurenn/colorplate/compare/v0.7.1...v0.7.2
 [0.7.1]: https://github.com/kurenn/colorplate/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/kurenn/colorplate/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/kurenn/colorplate/compare/v0.5.1...v0.6.0
