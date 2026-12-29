@@ -11,8 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - **The usage page (`/stats`) is ready for visitors.** It has plain labels, shows
-  days instead of exact times, and refreshes about once a minute. The app links to
-  it when no `COLORPLATE_STATS_TOKEN` is set, because then anyone can open it. Set
+  days instead of exact times, and its numbers are up to an hour old. The app links
+  to it when no `COLORPLATE_STATS_TOKEN` is set, because then anyone can open it. Set
   the token to keep the page private. In `/stats?format=json`, `first_event` and
   `last_event` are now dates.
 

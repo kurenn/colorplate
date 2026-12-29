@@ -293,7 +293,7 @@ def api_zip(request: Request, upload_id: str, name: str):
 
 
 _STATS_COOKIE = "cp_stats"
-_STATS_MAX_AGE_S = 60
+_STATS_MAX_AGE_S = 3600
 _stats_lock = threading.Lock()
 _stats_cache: tuple[float, dict] | None = None      # (monotonic time, stats)
 
@@ -307,8 +307,9 @@ _EVENT_LABELS = {
 
 
 def _recent_stats() -> dict:
-    """Usage counts, at most a minute old. Counting reads the whole log and holds
-    up event recording, so visits to a public page must not each trigger it."""
+    """Usage counts, at most an hour old. Fresher numbers would let anyone reload
+    the page to see when a single visitor is active. Counting also reads the whole
+    log and holds up event recording, so visits must not each trigger it."""
     global _stats_cache
     with _stats_lock:
         if _stats_cache is None or time.monotonic() - _stats_cache[0] >= _STATS_MAX_AGE_S:
@@ -384,7 +385,7 @@ def _stats_html(d: dict) -> str:
  .foot{{color:#9a9aa1;font-size:11px;margin-top:20px}}
 </style></head><body>
 <h1>ColorPlate · usage</h1>
-<p class=sub>{since}Updated about once a minute. <a href="/">Open ColorPlate</a></p>
+<p class=sub>{since}Updated about once an hour. <a href="/">Open ColorPlate</a></p>
 <div class=cards>{card_html}</div>
 <h2>Activity</h2>
 <table><tr><th>Action</th><th>All time</th><th>Last 7 days</th></tr>{by_type}</table>

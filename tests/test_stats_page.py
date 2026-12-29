@@ -65,7 +65,7 @@ def test_stats_page_uses_plain_labels_and_dates_only(api):
     assert "15:42" not in data.text
 
 
-def test_stats_are_reused_for_a_minute(api, monkeypatch):
+def test_stats_are_reused_for_an_hour(api, monkeypatch):
     def total():
         return api.get("/stats?format=json").json()["total_events"]
 
@@ -73,9 +73,9 @@ def test_stats_are_reused_for_a_minute(api, monkeypatch):
     assert total() == 1
     analytics.record("detect", _Req("203.0.113.7"))
     counted_at, data = server._stats_cache
-    monkeypatch.setattr(server, "_stats_cache", (counted_at - 50, data))
+    monkeypatch.setattr(server, "_stats_cache", (counted_at - 3500, data))
     assert total() == 1
-    monkeypatch.setattr(server, "_stats_cache", (counted_at - 60, data))
+    monkeypatch.setattr(server, "_stats_cache", (counted_at - 3600, data))
     assert total() == 2
 
 
