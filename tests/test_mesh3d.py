@@ -3,9 +3,11 @@
 
 The 3D view must render the *same* geometry that gets exported, so these
 assert structural validity (well-formed, indexable, watertight meshes) and the
-Z-layering contract (front shell at 0..front, backing at front..front+back).
+Z-layering contract (front shell at 0..front, backing overlaps the front).
 """
 from __future__ import annotations
+
+import os
 
 import numpy as np
 import pytest
@@ -35,6 +37,7 @@ def test_build_mesh3d_shape_and_layering(sample_session):
     assert len(out["regions"]) == n
     assert all(r["geometry"] for r in out["regions"])
     assert out["backing"] is not None
+    assert _as_trimesh(out["backing"]).bounds[:, 2] == pytest.approx([0.5, 3.0], abs=1e-3)
 
     # every mesh is well-formed: flat triples, indices in range
     for r in out["regions"]:
@@ -52,6 +55,22 @@ def test_build_mesh3d_shape_and_layering(sample_session):
     # in-plane size honors the requested longest dimension (~180mm)
     width, height = bbox[3] - bbox[0], bbox[4] - bbox[1]
     assert max(width, height) == pytest.approx(180, rel=0.02)
+
+
+@pytest.mark.parametrize("front,back,z_bounds", [
+    (1.0, 2.0, [0.5, 3.0]),
+    (2.0, 3.0, [1.4, 5.0]),
+])
+def test_generate_backing_layering(sample_session, front, back, z_bounds):
+    session, _ = sample_session
+    regions = service._regions_payload(session)
+    assignments = [{"name": r["filament"]["name"], "hex": r["filament"]["hex"]}
+                   for r in regions]
+    result = service.generate(session, assignments, size_mm=120, front_mm=front,
+                              back_mm=back, backing_hex=assignments[0]["hex"])
+    name = next(f["name"] for f in result["files"] if f["name"].endswith("_backing.stl"))
+    mesh = trimesh.load(os.path.join(session.out_dir, name))
+    assert mesh.bounds[:, 2] == pytest.approx(z_bounds, abs=1e-6)
 
 
 def test_build_mesh3d_regions_are_solid(sample_session):

@@ -114,6 +114,7 @@ jobs:
 
   docker:
     name: Container image (GHCR)
+    needs: build
     runs-on: ubuntu-latest
     permissions:
       contents: read

@@ -8,6 +8,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- CLI backing plates now overlap the colors like the web export without adding
+  height.
+- Web uploads over 20 MB now return a size error.
+- `colorplate.__version__` now reports the installed package version.
+- GHCR publishing now waits for the version check and build.
+- Single-extruder STL exports now join the stacked steps instead of leaving them
+  as overlapping shells: `manifold3d` is now a dependency. If the union fails,
+  the STL still contains overlapping shells. The minimum `trimesh` version is
+  now 4.1.
 - **Face-down (multi-material) exports are no longer mirrored** on the finished
   face. The STLs, the `.3mf` and the CLI output are now mirrored for you, so if
   you were flipping your artwork or the model by hand, stop doing that.

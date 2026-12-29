@@ -109,7 +109,7 @@ colorplate logo.svg -o out/ --height 180 \
 |------|---------|---------|
 | `--height` | longest in-plane dimension (mm) | 180 |
 | `--front` | colored front-shell thickness (mm) | 1.0 |
-| `--back` | backing thickness (mm) | 2.0 |
+| `--back` | thickness added behind the front shell (mm) | 2.0 |
 | `--backing-color` | color name for the single-color back (omit = no backing) | none |
 | `--palette` | `name=#hex,...`; omit to auto-detect | auto |
 | `--colors` | target colors when quantizing a raster | 4 |
@@ -135,11 +135,15 @@ plus a `*_swaps.txt` schedule telling you which layer to insert a filament chang
   layer 11   z 2.00mm  swap   #F4F4F4
 ```
 
+Single-extruder STL exports use `manifold3d` to join the stacked steps. If the
+union fails, the STL contains overlapping shells.
+
 ## 🖥️ Web GUI
 
 A browser front end (the ColorPlate design) drives the **same pipeline**: drop a
 logo, see its colors detected, map each to a filament, set size/thickness/backing,
 preview the recolored art live, and download the generated STLs as a `.zip`.
+Upload one file up to 20 MB.
 
 ```bash
 pip install "colorplate[web]"
@@ -205,7 +209,9 @@ are held in memory on a single instance, so keep it to one instance (don't scale
 Per run you get, in the output directory:
 
 - `*_<color>.stl` — one watertight plate per color (front shell, z `0..front`)
-- `*_backing.stl` — single-color backing (z `front..front+back`)
+- `*_backing.stl` — single-color backing (z `front-overlap..front+back`; overlap
+  is the smallest of 0.6 mm, half the front and half the back, rounded to
+  0.001 mm)
 - `*_preview.png` — flat-color preview of the show face
 - `*_manifest.json` — color → file → RGB map, for assigning toolheads
 

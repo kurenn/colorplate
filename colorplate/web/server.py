@@ -29,6 +29,9 @@ except ModuleNotFoundError as exc:  # pragma: no cover - import-time guard
 
 STATIC_DIR = os.path.join(os.path.dirname(__file__), "static")
 _ACCEPT = (".svg", ".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp")
+_MAX_UPLOAD_BYTES = 20 * 1024 * 1024
+_FORM_OVERHEAD_BYTES = 65_536          # multipart framing and the other fields
+_TOO_LARGE = "Choose a file of 20 MB or less and try again."
 
 
 class _RevalidatingStatic(StaticFiles):
@@ -42,6 +45,30 @@ class _RevalidatingStatic(StaticFiles):
         return response
 
 
+class _UploadLimit:
+    """Answer 413 once the body bytes read pass the largest legal upload."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            return await self.app(scope, receive, send)
+        seen = 0
+
+        # Counted here because Starlette can spool unlimited file data to disk
+        # before the route runs.
+        async def limited():
+            nonlocal seen
+            message = await receive()
+            seen += len(message.get("body", b""))
+            if seen > _MAX_UPLOAD_BYTES + _FORM_OVERHEAD_BYTES:
+                raise HTTPException(413, _TOO_LARGE)
+            return message
+
+        await self.app(scope, limited, send)
+
+
 @asynccontextmanager
 async def _lifespan(app: FastAPI):
     analytics.init()
@@ -49,6 +76,7 @@ async def _lifespan(app: FastAPI):
 
 
 app = FastAPI(title="ColorPlate", docs_url=None, redoc_url=None, lifespan=_lifespan)
+app.add_middleware(_UploadLimit)
 store = service.SessionStore()
 app.mount("/static", _RevalidatingStatic(directory=STATIC_DIR), name="static")
 
@@ -127,6 +155,8 @@ async def api_detect(request: Request, file: UploadFile, maxColors: int = Form(4
     if ext not in _ACCEPT:
         raise HTTPException(415, f"Unsupported file type '{ext}'. Use SVG or a raster image.")
     data = await file.read()
+    if len(data) > _MAX_UPLOAD_BYTES:
+        raise HTTPException(413, _TOO_LARGE)
     if not data:
         raise HTTPException(400, "Empty file.")
 
