@@ -71,6 +71,9 @@ class RasterLoader:
     # -- SVG -------------------------------------------------------------
     def _render_svg(self, path: str) -> np.ndarray:
         import cairosvg
+        from .svg_masks import install
+
+        install()
         png_bytes = cairosvg.svg2png(
             url=path,
             output_width=self.raster_px,

@@ -185,3 +185,15 @@ and path, and cites only the matched entries.
 - **Evidence:** 2 independent signals: a letter F exported by `generate` read
   mirrored on the show face, `tests/test_face_down_mirror.py`
 - **Status:** active
+
+## 2026-12-28 — Keep CairoSVG and adapt luminance masks
+
+- **Decision:** Keep CairoSVG's safe default and adapt its mask hook to render
+  luminance times alpha; explicit alpha masks retain alpha-only behavior.
+- **Why:** CairoSVG applies only mask alpha, losing opaque grayscale cutouts.
+  resvg was rejected because it opened a local image referenced by an uploaded
+  SVG, which is unsafe for the public detect endpoint.
+- **Scope:** `colorplate/raster.py`, `colorplate/svg_masks.py`.
+- **Evidence:** `tests/test_svg_masks.py`; reproduced local-image access with resvg
+  and CairoSVG mask behavior in the investigation for this fix.
+- **Status:** active
