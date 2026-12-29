@@ -37,7 +37,7 @@ def test_build_mesh3d_shape_and_layering(sample_session):
     assert len(out["regions"]) == n
     assert all(r["geometry"] for r in out["regions"])
     assert out["backing"] is not None
-    assert _as_trimesh(out["backing"]).bounds[:, 2] == pytest.approx([0.5, 3.0], abs=1e-3)
+    assert _as_trimesh(out["backing"]).bounds[:, 2] == pytest.approx([0.98, 3.0], abs=1e-3)
 
     # every mesh is well-formed: flat triples, indices in range
     for r in out["regions"]:
@@ -58,8 +58,8 @@ def test_build_mesh3d_shape_and_layering(sample_session):
 
 
 @pytest.mark.parametrize("front,back,z_bounds", [
-    (1.0, 2.0, [0.5, 3.0]),
-    (2.0, 3.0, [1.4, 5.0]),
+    (1.0, 2.0, [0.98, 3.0]),
+    (2.0, 3.0, [1.98, 5.0]),
 ])
 def test_generate_backing_layering(sample_session, front, back, z_bounds):
     session, _ = sample_session

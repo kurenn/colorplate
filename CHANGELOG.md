@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-12-29
+
+### Fixed
+- **Colors keep their full thickness in face-down (multi-material) exports.** The
+  backing overlapped the colors by up to 0.6 mm, and OrcaSlicer printed the
+  overlap in the backing color: with the default settings and 0.2 mm layers,
+  colors got 3 layers instead of 5. The overlap is now 0.02 mm. This affected the
+  web `.3mf` since 0.6.0, and separate STLs loaded with the backing last (web
+  since 0.6.0, CLI in 0.7.0). The load order no longer matters. To fix an older
+  file, export it again.
+
 ## [0.7.0] - 2026-12-28
 
 ### Changed
@@ -175,7 +186,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Graphical README with brand assets (hero banner, logo, pipeline graphic,
   GUI screenshots) and an MIT license.
 
-[Unreleased]: https://github.com/kurenn/colorplate/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/kurenn/colorplate/compare/v0.7.1...HEAD
+[0.7.1]: https://github.com/kurenn/colorplate/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/kurenn/colorplate/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/kurenn/colorplate/compare/v0.5.1...v0.6.0
 [0.5.1]: https://github.com/kurenn/colorplate/compare/v0.5.0...v0.5.1
