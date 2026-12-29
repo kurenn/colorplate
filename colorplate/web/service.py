@@ -439,10 +439,7 @@ def build_mesh3d(session: Session, *, size_mm: float, front_mm: float,
     cfg = PlateConfig(size_mm=size_mm, front_mm=front_mm, back_mm=back_mm)
     builder = MeshBuilder(scale, cfg.simplify_px, cfg.min_area_mm2, mirror_x=True)
 
-    # Colored relief on the front; solid backing behind, tucked up into the
-    # colors by `overlap` (interior interface, no coincident plane) — matches the
-    # exported geometry so the preview is what you print.
-    overlap = round(min(0.6, front_mm * 0.5, back_mm * 0.5), 3)
+    # Colored relief on the front; the backing matches the exported geometry.
     bbox = [float("inf")] * 3 + [float("-inf")] * 3
     regions = []
     for i in range(len(session.detected)):
@@ -452,7 +449,7 @@ def build_mesh3d(session: Session, *, size_mm: float, front_mm: float,
         regions.append({"index": i, "geometry": payload})
 
     backing = _mesh_payload(
-        builder.build(sil, back_mm + overlap, z_offset=front_mm - overlap), bbox)
+        builder.build_backing(sil, front_mm, back_mm), bbox)
 
     has_geom = any(r["geometry"] for r in regions) or backing is not None
     return {
@@ -772,13 +769,7 @@ def generate(session: Session, assignments: list[dict], *, size_mm: float,
             groups[key] = g
         g["mask"] |= mask
 
-    # Colored relief on the front (z 0..front), solid single-color backing plate
-    # behind it. The backing TUCKS UP into the colors by `overlap` so the shared
-    # interface is interior volume rather than a coincident plane — that coincident
-    # plane is what let Orca collapse a small color region (the green mouth) into
-    # the backing and slice it as 0mm. Mirrors the single-extruder terrace, which
-    # overlaps its slabs for the same reason.
-    overlap = round(min(0.6, cfg.front_mm * 0.5, cfg.back_mm * 0.5), 3)
+    # Colored relief on the front (z 0..front), with a single-color backing.
 
     files: list[GenFile] = []
     written: list[str] = []
@@ -804,7 +795,7 @@ def generate(session: Session, assignments: list[dict], *, size_mm: float,
 
     backing_name = None
     if backing_hex:
-        backing = builder.build(sil, cfg.back_mm + overlap, z_offset=cfg.front_mm - overlap)
+        backing = builder.build_backing(sil, cfg.front_mm, cfg.back_mm)
         if backing is not None:
             backing_name = "%s_backing.stl" % stem
             path = os.path.join(out_dir, backing_name)

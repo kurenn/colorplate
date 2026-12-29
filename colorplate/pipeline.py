@@ -88,8 +88,8 @@ class PlatePipeline:
 
         # single-color backing plate behind everything
         if self.cfg.backing_color:
-            backing = builder.build(
-                regions.silhouette, self.cfg.back_mm, z_offset=self.cfg.front_mm
+            backing = builder.build_backing(
+                regions.silhouette, self.cfg.front_mm, self.cfg.back_mm
             )
             if backing is not None:
                 path = os.path.join(out_dir, f"{stem}_backing.stl")

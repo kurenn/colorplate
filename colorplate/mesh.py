@@ -43,6 +43,13 @@ class MeshBuilder:
             meshes.append(m)
         return trimesh.util.concatenate(meshes) if meshes else None
 
+    def build_backing(self, mask: np.ndarray, front_mm: float, back_mm: float) -> trimesh.Trimesh | None:
+        # Overlap the colors so their interface is interior volume, not the
+        # coincident plane that let Orca collapse a small color region into the
+        # backing and slice it as 0mm. Terrace slabs overlap for the same reason.
+        overlap = round(min(0.6, front_mm * 0.5, back_mm * 0.5), 3)
+        return self.build(mask, back_mm + overlap, z_offset=front_mm - overlap)
+
     def _mask_to_polygons(self, mask: np.ndarray) -> list[Polygon]:
         m = (mask * 255).astype("uint8")
         cnts, hier = cv2.findContours(m, cv2.RETR_CCOMP, cv2.CHAIN_APPROX_SIMPLE)
