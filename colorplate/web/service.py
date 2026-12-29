@@ -437,7 +437,7 @@ def build_mesh3d(session: Session, *, size_mm: float, front_mm: float,
     span = max(int(xs.max() - xs.min()), int(ys.max() - ys.min())) or 1
     scale = size_mm / span
     cfg = PlateConfig(size_mm=size_mm, front_mm=front_mm, back_mm=back_mm)
-    builder = MeshBuilder(scale, cfg.simplify_px, cfg.min_area_mm2)
+    builder = MeshBuilder(scale, cfg.simplify_px, cfg.min_area_mm2, mirror_x=True)
 
     # Colored relief on the front; solid backing behind, tucked up into the
     # colors by `overlap` (interior interface, no coincident plane) — matches the
@@ -756,7 +756,8 @@ def generate(session: Session, assignments: list[dict], *, size_mm: float,
     ys, xs = np.where(sil)
     span = max(int(xs.max() - xs.min()), int(ys.max() - ys.min()))
     scale = cfg.size_mm / span
-    builder = MeshBuilder(scale, cfg.simplify_px, cfg.min_area_mm2)
+    # printed face-down (show face at z=0), so mirrored in X
+    builder = MeshBuilder(scale, cfg.simplify_px, cfg.min_area_mm2, mirror_x=True)
 
     # Group region masks by assigned filament, preserving region order.
     groups: "OrderedDict[str, dict]" = OrderedDict()

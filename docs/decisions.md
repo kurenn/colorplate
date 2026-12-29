@@ -166,3 +166,22 @@ and path, and cites only the matched entries.
 - **Scope:** `fill_enclosed` and `_to_raster` in `colorplate/raster.py`
 - **Evidence:** PR #19 (commit c9dd4a1); `tests/test_fill_holes.py`
 - **Status:** active
+
+## 2026-12-28 — Face-down exports are mirrored in the geometry; face-up is not
+
+- **Decision:** Multi-material geometry mirrors X inside `MeshBuilder`
+  (`mirror_x=True`), for colors and backing alike. The single-extruder terrace
+  is not mirrored. 2D previews and the preview PNG show the finished face as
+  drawn.
+- **Why:** The multi-material show face is z=0, on the build plate, so
+  unmirrored geometry read backwards once the print was turned over. The
+  terrace's show face is the top. X is mirrored before extrusion, so the
+  extruded triangles still face outward; a negative scale on a finished mesh
+  would turn them inside out.
+- **Scope:** `colorplate/mesh.py`, `PlatePipeline.run` in
+  `colorplate/pipeline.py`, `generate` and `build_mesh3d` in
+  `colorplate/web/service.py`, model rotation in
+  `colorplate/web/static/three-preview.jsx`
+- **Evidence:** 2 independent signals: a letter F exported by `generate` read
+  mirrored on the show face, `tests/test_face_down_mirror.py`
+- **Status:** active

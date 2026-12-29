@@ -72,7 +72,9 @@ class PlatePipeline:
         regions = classifier.classify(raster)
 
         scale = self._scale(raster)
-        builder = MeshBuilder(scale, self.cfg.simplify_px, self.cfg.min_area_mm2)
+        # printed face-down (show face at z=0), so mirrored in X
+        builder = MeshBuilder(scale, self.cfg.simplify_px, self.cfg.min_area_mm2,
+                              mirror_x=True)
 
         files: dict[str, str] = {}
         # front color shells, all sharing z 0..front_mm
