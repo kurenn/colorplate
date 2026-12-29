@@ -1,6 +1,6 @@
 [project]
 name = "colorplate"
-version = "0.6.0"
+version = "0.7.0"
 description = "Turn SVG/PNG artwork into layered, gap-free multicolor STL plates for face-down multi-material 3D printing."
 readme = "README.md"
 license = "MIT"
@@ -33,7 +33,7 @@ dependencies = [
     "scipy>=1.10",
     "opencv-python-headless>=4.8",
     "shapely>=2.0",
-    "trimesh>=4.1",
+    "trimesh>=4.4.2",
     "manifold3d>=4.0.0",
     "mapbox-earcut>=1.0",
     "cairosvg>=2.7",

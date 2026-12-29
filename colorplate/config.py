@@ -30,7 +30,7 @@ class PlateConfig:
     # Thickness of the visible, multicolor front shell (bed/show side), in mm.
     front_mm: float = 1.0
 
-    # Thickness of the single-color backing plate behind the shell, in mm.
+    # Thickness the single-color backing plate adds behind the shell, in mm.
     back_mm: float = 2.0
 
     # Which color name to use for the backing. None => no backing plate.
