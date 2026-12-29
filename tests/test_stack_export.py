@@ -1,8 +1,8 @@
 """Single-extruder ("filament swap") geometry + export.
 
-Covers the terraced band-slab model, the layer-snapped swap schedule, and the
-`generate_stack` export (one terraced STL + schedule + manifest + zip), plus the
-`/api/generate-stack` endpoint.
+Covers the terraced band-slab model, the layer-snapped swap schedule, the union
+that merges the slabs, the CLI export, the `generate_stack` export (one terraced
+STL + schedule + manifest + zip), plus the `/api/generate-stack` endpoint.
 """
 from __future__ import annotations
 
@@ -13,6 +13,8 @@ import zipfile
 import pytest
 import trimesh
 
+from colorplate import cli
+from colorplate.stack import merge_terrace
 from colorplate.web import server, service
 
 
@@ -24,6 +26,15 @@ def _assignments_and_order(payload):
         if a["hex"] not in order:
             order.append(a["hex"])
     return assignments, order
+
+
+def _overlapping_cubes():
+    """Two side-2 cubes offset 1 along X: they enclose 12 once unioned, and 16
+    when their shells are only concatenated."""
+    a = trimesh.creation.box(extents=(2, 2, 2))
+    b = a.copy()
+    b.apply_translation((1, 0, 0))
+    return [a, b]
 
 
 # ---------------------------------------------------------------------------
@@ -76,8 +87,69 @@ def test_build_stack3d_payload(sample_session):
 
 
 # ---------------------------------------------------------------------------
+# Merging the slabs
+# ---------------------------------------------------------------------------
+def test_merge_terrace_unions_overlapping_slabs(monkeypatch):
+    real_union = trimesh.boolean.union
+    results = []
+
+    def spy(meshes):
+        results.append(real_union(meshes))
+        return results[-1]
+
+    monkeypatch.setattr(trimesh.boolean, "union", spy)
+    solid = merge_terrace(_overlapping_cubes())
+
+    assert len(results) == 1 and solid is results[0]         # not the fallback
+    assert solid.is_watertight
+    assert solid.body_count == 1
+    assert solid.volume == pytest.approx(12.0, abs=1e-6)
+
+
+def _union_raises(meshes):
+    raise ValueError("No boolean backend")
+
+
+@pytest.mark.parametrize("broken_union", [
+    _union_raises,
+    lambda meshes: None,
+    lambda meshes: trimesh.Trimesh(),
+], ids=["raises", "returns-none", "returns-empty"])
+def test_merge_terrace_falls_back_to_concatenation(monkeypatch, broken_union):
+    monkeypatch.setattr(trimesh.boolean, "union", broken_union)
+    solid = merge_terrace(_overlapping_cubes())
+
+    assert solid.body_count == 2
+    assert solid.volume == pytest.approx(16.0, abs=1e-6)
+
+
+def test_merge_terrace_without_meshes():
+    assert merge_terrace([]) is None
+    assert merge_terrace([None]) is None
+
+
+# ---------------------------------------------------------------------------
 # Export
 # ---------------------------------------------------------------------------
+def test_cli_stack_export_is_one_solid(sample_svg_path, tmp_path):
+    rc = cli.main([
+        sample_svg_path, "-o", str(tmp_path),
+        "--height", "100", "--raster-px", "600",
+        "--palette", "dark=#231F1D,gold=#F9CF26,red=#ED4324,white=#F4F4F4",
+        "--single-extruder", "--base", "0.8", "--step", "0.6", "--layer-height", "0.2",
+    ])
+    assert rc == 0
+
+    stl = next(tmp_path.glob("*_stack.stl"))
+    mesh = trimesh.load(stl)
+    assert mesh.is_watertight
+    assert mesh.body_count == 1
+    assert mesh.bounds[0][2] == pytest.approx(0.0, abs=1e-3)
+    assert mesh.bounds[1][2] == pytest.approx(2.6, abs=1e-2)
+    man = json.loads((tmp_path / stl.name.replace("_stack.stl", "_manifest.json")).read_text())
+    assert [b["layer"] for b in man["bands"]] == [1, 5, 8, 11]
+
+
 def test_generate_stack_export(sample_session):
     session, payload = sample_session
     assignments, order = _assignments_and_order(payload)
@@ -91,10 +163,11 @@ def test_generate_stack_export(sample_session):
     assert res["totalHeight"] == pytest.approx(2.6, abs=1e-6)
     assert res["swaps"] == len(order) - 1
 
-    # the single STL is a closed solid spanning 0..total height
+    # the single STL is one closed solid spanning 0..total height
     stl = next(n for n in names if n.endswith("_stack.stl"))
     mesh = trimesh.load(os.path.join(session.out_dir, stl))
     assert mesh.is_watertight
+    assert mesh.body_count == 1
     assert mesh.bounds[0][2] == pytest.approx(0.0, abs=1e-3)
     assert mesh.bounds[1][2] == pytest.approx(2.6, abs=1e-2)
 
@@ -103,6 +176,7 @@ def test_generate_stack_export(sample_session):
     assert man["mode"] == "single-extruder"
     assert len(man["bands"]) == len(order)
     assert man["bands"][0]["action"] == "start"
+    assert [b["layer"] for b in man["bands"]] == [1, 5, 8, 11]
 
     # zip bundles everything
     zpath = os.path.join(session.out_dir, res["zip"])
