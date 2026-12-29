@@ -222,7 +222,7 @@ and path, and cites only the matched entries.
 
 - **Decision:** The single-extruder `.3mf` assigns a filament to each part and
   lists the filament changes, but has no `paint_color`. Each change is listed at
-  the top of the new color's first layer, and steps overlap by 0.02 mm, not 0.05.
+  the top of the new color's first layer, and steps overlap by 0.01 mm, not 0.05.
 - **Why:** OrcaSlicer spreads painted top and bottom faces through its shell
   layers, so a color showed up in the step below it: two filaments on one layer,
   and up to 6 changes instead of 2. If Orca ignores the part assignments, the
@@ -230,6 +230,6 @@ and path, and cites only the matched entries.
   because it has no such list.
 - **Scope:** `_stack_slabs`, `_write_3mf`, `generate_stack` in
   `colorplate/web/service.py`
-- **Evidence:** OrcaSlicer 2.5.4 slices at 0.08 to 0.3 mm layers, with the part
+- **Evidence:** OrcaSlicer 2.5.4 slices at 0.04 to 0.3 mm layers, with the part
   assignments and with them removed; `tests/test_stack_export.py`
 - **Status:** active

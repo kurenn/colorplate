@@ -192,8 +192,13 @@ def _read_bundle(session, res, name):
         return zf.read(name).decode()
 
 
-@pytest.mark.parametrize("layer", [0.08, 0.2, 0.28])
-def test_stack_bundle_swaps_at_the_first_layer_of_each_color(sample_session, layer):
+@pytest.mark.parametrize("layer,tops", [
+    (0.04, [0.84, 1.44, 2.04]),
+    (0.125, [0.875, 1.5, 2.125]),
+    (0.2, [1.0, 1.6, 2.2]),
+    (0.28, [1.12, 1.68, 2.24]),
+])
+def test_stack_bundle_swaps_at_the_first_layer_of_each_color(sample_session, layer, tops):
     """Slicers name a layer by its top, so the change belongs to the layer that
     ends one layer above the band boundary, not to the one that ends on it."""
     session, payload = sample_session
@@ -201,9 +206,9 @@ def test_stack_bundle_swaps_at_the_first_layer_of_each_color(sample_session, lay
     res = service.generate_stack(session, assignments, order,
                                  size_mm=120, base_mm=0.8, step_mm=0.6, layer_mm=layer)
     xml = _read_bundle(session, res, "Metadata/custom_gcode_per_layer.xml")
-    base, step = service._snap(0.8, layer), service._snap(0.6, layer)
-    assert [float(z) for z in re.findall(r'top_z="([^"]+)"', xml)] == pytest.approx(
-        [base + b * step + layer for b in range(len(order) - 1)])
+    rows = re.findall(r'top_z="([^"]+)" type="2" extruder="(\d+)" color="([^"]+)"', xml)
+    assert [float(z) for z, _, _ in rows] == pytest.approx(tops, abs=1e-6)
+    assert [(e, c) for _, e, c in rows] == [("2", order[1]), ("3", order[2]), ("4", order[3])]
 
 
 def test_stack_bundle_assigns_filaments_without_paint(sample_session):
@@ -224,13 +229,13 @@ def test_stack_bundle_assigns_filaments_without_paint(sample_session):
 
 def test_stack_slabs_stay_out_of_the_layer_below(sample_session):
     """Slicers cut each layer at its middle, so a slab must reach down less than
-    half a layer (0.04 mm at 0.08 mm layers)."""
+    half of the thinnest layer the app accepts (0.04 mm)."""
     session, payload = sample_session
     assignments, order = _assignments_and_order(payload)
-    slabs, _ = service._stack_slabs(session, [a["hex"] for a in assignments], order, 120, 0.8, 0.56)
+    slabs, _ = service._stack_slabs(session, [a["hex"] for a in assignments], order, 120, 0.8, 0.6)
     for b, slab in enumerate(slabs[1:]):
-        boundary = 0.8 + b * 0.56
-        assert boundary - 0.04 < slab["mesh"].bounds[0][2] < boundary
+        boundary = 0.8 + b * 0.6
+        assert boundary - 0.015 < slab["mesh"].bounds[0][2] < boundary
 
 
 # ---------------------------------------------------------------------------

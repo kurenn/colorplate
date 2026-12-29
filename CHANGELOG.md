@@ -8,11 +8,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
-- **Single-extruder `.3mf` files no longer need two filaments on one layer.**
+- **Single-extruder `.3mf` files change filament at the planned layers.**
   OrcaSlicer started a color one or more layers too early, inside the color below
-  it, which can add filament changes a single nozzle can't do. This affected the
-  web `.3mf` since 0.6.0. The single-extruder STL and its swap schedule were
-  correct. To fix an older file, export it again.
+  it, so one layer could need two filaments. This affected the web `.3mf` since
+  0.6.0, but not the single-extruder STL. To fix an older file, export it again.
+  Slice with the layer height set in ColorPlate, for the first layer too.
 
 ## [0.7.1] - 2026-12-29
 

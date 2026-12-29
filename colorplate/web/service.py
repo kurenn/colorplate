@@ -482,9 +482,9 @@ def _stack_slabs(session: Session, assignments: list[str], order: list[str],
     region_band = [band_of.get((assignments[i] if i < len(assignments) else "").upper(), 0)
                    for i in range(len(session.detected))]
     nbands = len(order)
-    # Far below half a print layer, like the backing: slicers cut each layer at
-    # its middle, and a deeper slab puts its color on the layer below.
-    overlap = min(0.02, step_mm * 0.5)
+    # Less than half of the thinnest print layer (0.04 mm): slicers cut each layer
+    # at its middle, and a deeper slab puts its color on the layer below.
+    overlap = 0.01
 
     slabs = []
     for b in range(nbands):
@@ -933,10 +933,10 @@ def generate_stack(session: Session, assignments: list[dict], order: list[str], 
     # swap automatically — no manual M600 bookkeeping. (Merged STL + schedule
     # are kept too for the manual workflow.)
     slot_of = {h.upper(): i + 1 for i, h in enumerate(order)}
-    # Slicers name a layer by its top: the first layer of a band ends one layer
+    # Slicers name a layer by its top, and a band's first layer ends one layer
     # above the boundary. Naming the boundary itself swaps one layer too early.
     layer_changes = [
-        {"top_z": round(b["z0"] + layer_mm, 4), "extruder": slot_of[b["hex"].upper()], "color": b["hex"]}
+        {"top_z": round(b["layer"] * layer_mm, 4), "extruder": slot_of[b["hex"].upper()], "color": b["hex"]}
         for b in bands if b["action"] != "start"
     ]
     bundle_name = None
