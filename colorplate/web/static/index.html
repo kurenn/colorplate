@@ -73,7 +73,7 @@
   }
   .pill .dot{ width:6px; height:6px; border-radius:50%; background:var(--accent); box-shadow:0 0 0 3px color-mix(in oklab, var(--accent) 25%, transparent); }
   .icon-btn{
-    width:34px; height:34px; border-radius:var(--radius-sm); border:1px solid var(--border);
+    width:34px; height:34px; flex:none; border-radius:var(--radius-sm); border:1px solid var(--border);
     background:var(--bg-2); color:var(--text-2); display:grid; place-items:center; cursor:pointer;
     transition: all var(--speed) ease;
   }
@@ -165,7 +165,7 @@
   .field .stepper button{ border:0; background:transparent; color:var(--text-3); cursor:pointer; height:18px; width:26px; display:grid; place-items:center; }
   .field .stepper button:hover{ color:var(--text); background:var(--bg-3); }
   .field .stepper button:first-child{ border-bottom:1px solid var(--border); }
-  .twocol{ display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .twocol{ display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:10px; }
   .lbl{ font-size:12.5px; color:var(--text-2); font-weight:500; margin-bottom:6px; display:block; }
 
   /* ---------- SELECT (backing) ---------- */
@@ -310,6 +310,19 @@
     .col-right{ border-bottom:1px solid var(--border); order:-1; }
     .col-left{ border-right:0; }
     .preview-wrap{ height:100%; }
+    .brand small{ display:none; }
+  }
+  /* The bar must fit its six buttons at 320px wide. */
+  @media (max-width: 620px){
+    .topbar{ gap:6px; padding:0 12px; }
+    .topbar .pill{ display:none; }        /* the source file panel shows the same state */
+  }
+  @media (max-width: 400px){
+    .topbar{ gap:4px; }
+    .topbar .icon-btn{ width:30px; height:30px; }
+  }
+  @media (max-width: 350px){
+    .topbar .logomark{ display:none !important; }   /* beats its inline display */
   }
   .backdrop{ position:fixed; inset:0; z-index:25; }
 

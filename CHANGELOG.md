@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **The web app fits on phones.** The top bar was wider than the screen, so the
+  page scrolled sideways.
+- **Side-by-side settings are no longer cut off** on phones and in smaller desktop
+  windows. The right-hand field ran past the edge of the panel.
+
 ## [0.7.2] - 2026-12-29
 
 ### Changed
