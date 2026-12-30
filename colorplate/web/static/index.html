@@ -73,7 +73,7 @@
   }
   .pill .dot{ width:6px; height:6px; border-radius:50%; background:var(--accent); box-shadow:0 0 0 3px color-mix(in oklab, var(--accent) 25%, transparent); }
   .icon-btn{
-    width:34px; height:34px; flex:none; border-radius:var(--radius-sm); border:1px solid var(--border);
+    width:34px; height:34px; flex:none; padding:0; border-radius:var(--radius-sm); border:1px solid var(--border);
     background:var(--bg-2); color:var(--text-2); display:grid; place-items:center; cursor:pointer;
     transition: all var(--speed) ease;
   }
@@ -319,6 +319,7 @@
   }
   @media (max-width: 400px){
     .topbar{ gap:4px; }
+    .topbar .brand{ min-width:0; overflow:hidden; }   /* a wider fallback font clips, not scrolls */
     .topbar .icon-btn{ width:30px; height:30px; }
   }
   @media (max-width: 350px){
